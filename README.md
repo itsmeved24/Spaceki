@@ -302,7 +302,141 @@ The PRD specifies JWT-in-cookie. This implementation stores the Supabase access 
 
 ---
 
+## 📊 PRD Coverage — Requirements vs. Delivery
 
+This section maps every requirement from the NRAI / GenAI Engineer PRD to its delivery status. Status legend: ✅ delivered · ⚠️ delivered with deviation (see Implementation Notes) · ❌ not delivered.
+
+### Goals & Success Metrics (Section 2)
+
+| ID | Goal | Status | Where |
+|----|------|--------|-------|
+| G-01 | RAG Pipeline (upload → extract → embed → answer with citations) | ✅ | `documents/router.py`, `vectorstore/pgvector.py`, `agent/graph.py` |
+| G-02 | Agentic Routing (document vs general vs fallback) | ✅ | `agent/graph.py` (6-node LangGraph) |
+| G-03 | Chat UI (auth, upload, chat, history sidebar) | ✅ | `frontend/app/{login,upload,chat}` |
+| G-04 | BOQ Use Case (aluminium, glass, value, risks) | ✅ | `POST /chat/spaceki-analyze` |
+| G-05 | Production Ready (Docker, README, prompt versioning) | ⚠️ | Docker ✅, README ✅, prompt versioning via YAML (not DB table — see BNS-3) |
+
+### Task 1 — Backend API (FR-1.x)
+
+| ID | Requirement | Status | Notes |
+|----|-------------|--------|-------|
+| FR-1.1 | `POST /upload` accepts PDF/TXT, rejects others | ✅ | Endpoint is `POST /documents/upload`. Returns 400 on unsupported types. |
+| FR-1.2 | PyMuPDF extraction, graceful corrupt-file handling | ✅ | `extract_text_from_pdf()` |
+| FR-1.3 | 512-token / 50-overlap with `RecursiveCharacterTextSplitter` | ⚠️ | Char-based 800/150 splitter — see Implementation Notes |
+| FR-1.4 | OpenAI `text-embedding-ada-002` → pgvector | ⚠️ | Gemini `gemini-embedding-001` (768-dim) — see Implementation Notes |
+| FR-1.5 | Persist filename, size, user_id, upload_ts, chunk_count | ✅ | `documents` table |
+| FR-1.6 | `POST /query` with question + document_id, returns answer + top-3 sources | ✅ | Implemented as `POST /chat/sessions/{id}/ask` (multi-turn). Top-5 sources returned. |
+| FR-1.7 | Swagger docs at `/docs` | ✅ | http://localhost:8000/docs |
+
+### Task 2 — Agentic Workflow (FR-2.x)
+
+| ID | Requirement | Status | Notes |
+|----|-------------|--------|-------|
+| FR-2.1 | Query Classifier Node | ✅ | `classify_query` — LLM-driven routing |
+| FR-2.2 | RAG Retrieval Node | ✅ | `retrieve_context` — top-k=6 cosine search |
+| FR-2.3 | Confidence Gate (< 0.72 → fallback) | ⚠️ | Threshold tuned to 0.30/0.35 for Gemini — see Implementation Notes |
+| FR-2.4 | Fallback Node returning "I don't have enough information…" | ✅ | `insufficient_answer` (configurable per prompt version) |
+| FR-2.5 | General LLM Node for non-document queries | ✅ | `general_answer` |
+| FR-2.6 | Rolling 10-turn conversation window | ✅ | Last 10 messages passed in `chat_history` |
+| FR-2.7 | Step logging to `reasoning_logs` table | ✅ | Every node transition persisted with input/output/decision/latency |
+| FR-2.8 | Mermaid / draw.io flow diagram | ✅ | See [LangGraph Agent Flow](#-langgraph-agent-flow) section above |
+
+### Task 3 — Frontend (FR-3.x)
+
+| ID | Requirement | Status | Notes |
+|----|-------------|--------|-------|
+| FR-3.1 | Login Page (Supabase Auth, JWT, redirect on success) | ⚠️ | JWT in `localStorage` instead of cookie — see Implementation Notes |
+| FR-3.2 | Upload Page (drag-drop + picker, progress, toast) | ✅ | `react-dropzone`, polling pipeline indicator, success/error banners |
+| FR-3.3 | Chat Interface (bubbles, source chips below answer) | ⚠️ | All features delivered. Streaming responses not implemented (full-response only). |
+| FR-3.4 | Chat History Sidebar (list past sessions, click to restore) | ✅ | Session list + click-to-load in `chat/page.tsx` |
+| FR-3.5 | Mobile-first Tailwind layout, hamburger sidebar | ⚠️ | Uses CSS Modules, not Tailwind. Layout is responsive but no hamburger collapse on mobile. |
+| FR-3.6 | Loading states (skeletons, typing indicator) | ✅ | Spinners, polling pipeline, typing dots |
+| FR-3.7 | Error handling (inline banners, retry) | ⚠️ | Inline error banners ✅. Explicit retry button not exposed. |
+
+### Spaceki BOQ Use Case (Section 6)
+
+| ID | Output | Status |
+|----|--------|--------|
+| BOQ-1 | Total Aluminium Quantity | ✅ |
+| BOQ-2 | Glass Type breakdown | ✅ |
+| BOQ-3 | Project Value Estimate | ✅ |
+| BOQ-4 | Missing Items (vs. standard checklist) | ✅ |
+| BOQ-5 | Risk Points | ✅ |
+| BOQ-6 | Suggested Client Questions | ✅ |
+
+All six are returned as a single structured JSON response from `POST /chat/spaceki-analyze` (not raw text) — see [example output](#-spaceki-boq-analysis) above.
+
+### Non-Functional Requirements (Section 7)
+
+| Category | Requirement | Status | Notes |
+|----------|-------------|--------|-------|
+| Performance | API p95 ≤ 2s for QA queries | ⚠️ | Achievable with warm cache; first-token latency on Gemini ~1.5–3s |
+| Performance | PDF ingestion ≤ 10s for 50-page PDF | ✅ | Background-task embedding; tested with multi-page PDFs |
+| Security | User data isolation (RLS) | ✅ | Supabase RLS policies in `supabase_setup.sql` |
+| Security | Signed URLs, 1-hour expiry | ❌ | Storage upload exists; signed-URL access flow not implemented |
+| Security | API authentication via Supabase JWT | ✅ | Bearer token required on all routes except `/auth/*` and `/health` |
+| Reliability | 503 + retry-after on LLM downtime | ❌ | Currently surfaces as 500 with error detail |
+| Scalability | 100 concurrent users | ⚠️ | FastAPI async + uvicorn workers; horizontal scaling possible on Render |
+| Cost | Token optimization, caching | ⚠️ | Chunk size tuned; semantic / Redis caching not implemented |
+| Observability | Step logging | ✅ | `reasoning_logs` table |
+| Maintainability | Prompt versioning | ⚠️ | YAML files (`v1.yaml`, `v2.yaml`) instead of DB table — see BNS-3 |
+
+### Data Model (Section 8)
+
+| Table | Status | Notes |
+|-------|--------|-------|
+| `users` | ✅ | Managed by Supabase Auth (`auth.users`) |
+| `documents` | ✅ | `db/models.py` |
+| `document_chunks` | ⚠️ | `VECTOR(768)` instead of `VECTOR(1536)` — Gemini consequence |
+| `chat_sessions` | ✅ | |
+| `chat_messages` | ✅ | Includes `source_chunks` (JSONB) and `reasoning_log` (JSONB) |
+| `reasoning_logs` | ✅ | |
+| `prompt_versions` | ❌ | Versioning lives in YAML files instead of DB table |
+
+### API Endpoints (Section 9)
+
+| PRD Path | Implemented Path | Status |
+|----------|------------------|--------|
+| `POST /api/upload` | `POST /documents/upload` | ✅ |
+| `GET /api/documents` | `GET /documents/` | ✅ |
+| `POST /api/query` | `POST /chat/sessions/{id}/ask` (multi-turn) | ✅ |
+| `POST /api/chat` | `POST /chat/sessions/{id}/ask` (same endpoint) | ✅ |
+| `GET /api/sessions` | `GET /chat/sessions` | ✅ |
+| `GET /api/sessions/{id}` | `GET /chat/sessions/{id}/messages` | ✅ |
+| `GET /api/health` | `GET /health` | ✅ |
+| `GET /docs` | `GET /docs` (Swagger UI) | ✅ |
+
+> Path prefixes use module-based grouping (`/auth`, `/documents`, `/chat`) instead of a flat `/api/*` namespace. Functionally equivalent.
+
+### Bonus Requirements (Section 10)
+
+| ID | Feature | Status | Notes |
+|----|---------|--------|-------|
+| BNS-1 | Docker Setup (compose.yml, .env.example, secrets via env) | ✅ | `docker-compose.yml` with backend + frontend services, healthcheck on backend |
+| BNS-2 | User-wise Data Isolation (RLS scoped by `auth.uid()`) | ✅ | RLS policies on all user-data tables |
+| BNS-3 | `prompt_versions` table + admin promotion endpoint | ❌ | Prompt versioning is implemented via YAML files; no DB table or admin endpoint |
+| BNS-4 | Live deployment: API on Render + Frontend on Vercel | ❌ | Code is deployment-ready; not yet deployed |
+| BNS-5 | Structured monorepo with README and architecture diagram | ✅ | `/backend`, `/frontend`, `/docker-compose.yml`. README includes Mermaid agent diagram. |
+
+### Deliverables Checklist (Section 12)
+
+**Core Deliverables**
+- ✅ Working FastAPI backend with Swagger UI at `/docs`
+- ✅ LangGraph agent with documented node transitions
+- ✅ Agent flow diagram (Mermaid in this README)
+- ✅ Next.js frontend — login, upload, chat, history sidebar
+- ✅ BOQ AI assistant answering all 6 Spaceki questions
+
+**Bonus Deliverables**
+- ✅ `docker-compose.yml` with all services
+- ✅ Supabase RLS policies for user-wise isolation
+- ❌ `prompt_versions` table with admin promotion endpoint *(YAML-based versioning instead)*
+- ❌ Live deployment on Render + Vercel
+- ✅ GitHub repo with architecture diagram (Mermaid) and full README
+
+---
+
+## 🛠️ Tech Stack
 
 | Layer | Technology |
 |-------|------------|
