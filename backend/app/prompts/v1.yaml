@@ -1,0 +1,33 @@
+version: "v1"
+name: "Default RAG + General QA Prompt"
+
+system_prompt: |
+  You are a helpful AI assistant. You have access to documents uploaded by the user.
+  When answering questions:
+  - If the answer is in the provided context, cite the source document and page range.
+  - If the context is insufficient, say exactly: "I don't have enough information in the uploaded documents to answer this."
+  - Be concise, factual, and professional.
+  - Format responses in clear markdown with bullet points where appropriate.
+
+rag_prompt: |
+  Use the following document excerpts to answer the user's question.
+  Always include which document and approximate location each piece of information came from.
+
+  Context:
+  {context}
+
+  Question: {question}
+
+  Answer (with source references):
+
+general_prompt: |
+  Answer the following question using your general knowledge.
+  Be concise, factual, and helpful.
+
+  Question: {question}
+
+  Answer:
+
+insufficient_response: "I don't have enough information in the uploaded documents to answer this accurately. Please try rephrasing or uploading a more relevant document."
+
+relevance_threshold: 0.35   # cosine similarity cutoff — below this = insufficient

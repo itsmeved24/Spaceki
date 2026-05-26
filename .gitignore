@@ -1,0 +1,61 @@
+# ── Secrets & local config ────────────────────────────────────────────────────
+# Never commit real secrets. Only commit *.example files.
+.env
+.env.*
+!.env.example
+!.env.local.example
+*.pem
+*.key
+*.crt
+secrets.json
+credentials.json
+
+# ── Python ────────────────────────────────────────────────────────────────────
+venv/
+.venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+.coverage
+htmlcov/
+
+# ── Node / Next.js ────────────────────────────────────────────────────────────
+node_modules/
+.next/
+out/
+build/
+dist/
+.turbo/
+.vercel/
+*.tsbuildinfo
+next-env.d.ts
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# ── Local data / user uploads ─────────────────────────────────────────────────
+# User-uploaded PDFs, local SQLite DB, ChromaDB persistence — never commit.
+backend/uploads/
+backend/app/db/metadata.db
+backend/app/db/*.db
+backend/app/db/chroma/
+chroma_db/
+
+# ── IDE / OS ──────────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# ── Logs ──────────────────────────────────────────────────────────────────────
+*.log
+logs/

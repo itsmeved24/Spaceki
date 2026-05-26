@@ -1,0 +1,33 @@
+fastapi
+uvicorn[standard]
+python-multipart
+pydantic
+pydantic-settings
+
+# Supabase
+supabase
+gotrue
+
+# Database (Supabase PostgreSQL)
+sqlalchemy
+psycopg2-binary
+alembic
+pgvector
+
+# PDF & text extraction
+pymupdf
+
+# ── Google Gemini (replaces OpenAI) ───────────────────────────────────────────
+google-generativeai
+langchain-google-genai
+
+# LangChain core + LangGraph
+langchain
+langchain-community
+langgraph
+
+# Utilities
+python-dotenv
+httpx
+pyyaml
+tiktoken

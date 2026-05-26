@@ -1,0 +1,83 @@
+.zone {
+  border: 2px dashed var(--border);
+  border-radius: var(--radius-xl);
+  padding: 48px 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  background: var(--bg-card);
+  text-align: center;
+}
+
+.zone:hover {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+  box-shadow: 0 0 40px rgba(124, 111, 255, 0.12);
+}
+
+.zoneDrag {
+  border-color: var(--teal);
+  background: var(--teal-dim);
+  box-shadow: 0 0 50px rgba(0, 212, 170, 0.15);
+  transform: scale(1.01);
+}
+
+.zoneDisabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.icon {
+  color: var(--text-muted);
+  transition: color 0.2s;
+}
+
+.zone:hover .icon { color: var(--accent); }
+.zoneDrag .icon { color: var(--teal); }
+
+.text { display: flex; flex-direction: column; gap: 6px; }
+
+.heading {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.sub {
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+.browse {
+  color: var(--accent-bright);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  transition: text-decoration-color 0.2s;
+}
+
+.zone:hover .browse { text-decoration-color: var(--accent-bright); }
+
+.acceptedTypes {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.maxSize {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.error {
+  margin-top: 10px;
+  font-size: 0.83rem;
+  color: var(--danger);
+  text-align: center;
+}
